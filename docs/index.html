@@ -1,11 +1,518 @@
 <!DOCTYPE html>
-<html lang="en">
-    <head>
-        <meta charset="UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <title>PakePlus-iOS</title>
-    </head>
-    <body>
-        Welcome to PakePlus-iOS
-    </body>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>倒班日历</title>
+    <script>window.tailwind = window.tailwind || {}; window.tailwind.config = { darkMode: 'class' };</script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/lucide@0.544.0/dist/umd/lucide.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        header {
+            padding-top: max(1rem, env(safe-area-inset-top));
+        }
+        footer {
+            padding-bottom: max(1rem, env(safe-area-inset-bottom));
+        }
+        @media (max-width: 639px) {
+            body {
+                box-sizing: border-box;
+                padding-top: max(26px, env(safe-area-inset-top));
+            }
+            #app {
+                min-height: calc(100vh - max(26px, env(safe-area-inset-top)));
+                min-height: calc(100dvh - max(26px, env(safe-area-inset-top)));
+            }
+        }
+        .day.working { background-color: #3b82f6; color: white; }
+        .day.resting { background-color: #eab308; color: white; }
+        .day.holiday { background-color: #ef4444; color: white; }
+        .day.today { border: 2px solid #000; }
+        .day.handover { background: linear-gradient(45deg, #3b82f6 50%, #10b981 50%); color: white; }
+        dialog::backdrop { background: rgb(15 23 42 / 45%); }
+        dialog { color: inherit; }
+        @media (max-width: 359px) {
+            .edit-schedule-label { display: none; }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 dark:bg-gray-900 text-gray-900 dark:text-gray-100">
+    <div id="app" class="min-h-screen flex flex-col">
+        <header class="bg-white dark:bg-gray-800 shadow-md p-4">
+            <div class="container mx-auto flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-center">
+                <h1 class="text-2xl font-bold text-gray-800 dark:text-gray-200">倒班日历</h1>
+                <div class="flex flex-nowrap items-center justify-between gap-1 pt-1.5 pb-0.5">
+                    <div class="flex items-center">
+                        <div class="flex bg-gray-200 dark:bg-gray-700 rounded-lg p-1">
+                            <button id="group1Btn" class="px-1.5 py-2 rounded-md bg-blue-600 text-white text-xs">一组</button>
+                            <button id="group2Btn" class="px-1.5 py-2 rounded-md text-xs">二组</button>
+                        </div>
+                    </div>
+                    <div class="flex flex-nowrap items-center gap-1">
+                        <div class="flex w-[4.5rem] bg-gray-200 dark:bg-gray-700 rounded-lg p-1">
+                            <select id="yearSelector" aria-label="选择年份" class="w-full px-1 py-2 rounded-md bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 text-sm">
+                            </select>
+                        </div>
+                        <div class="flex w-[4rem] bg-gray-200 dark:bg-gray-700 rounded-lg p-1">
+                            <select id="monthSelector" aria-label="选择月份" class="w-full px-1 py-2 rounded-md bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 text-sm">
+                            </select>
+                        </div>
+                        <button id="editScheduleBtn" type="button" class="inline-flex items-center gap-1 px-1.5 py-2 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs whitespace-nowrap" aria-label="修改排班" title="修改排班">
+                            <i data-lucide="calendar-cog" class="w-3.5 h-3.5"></i>
+                            <span class="edit-schedule-label">修改排班</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </header>
+        <dialog id="scheduleDialog" class="w-[calc(100%-2rem)] max-w-md rounded-xl bg-white dark:bg-gray-800 p-0 shadow-2xl">
+            <form id="scheduleForm" class="p-5 sm:p-6">
+                <h2 class="text-lg font-bold mb-1">调整排班起始日</h2>
+                <p class="text-sm text-gray-500 dark:text-gray-400 mb-5">所选日期将作为该组新周期的第 1 个上班日。</p>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <label class="text-sm font-medium">组别
+                        <select id="scheduleGroup" class="mt-1 w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm">
+                            <option value="group1">一组</option>
+                            <option value="group2">二组</option>
+                        </select>
+                    </label>
+                    <label class="text-sm font-medium">年份
+                        <select id="scheduleYear" class="mt-1 w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm"></select>
+                    </label>
+                    <label class="text-sm font-medium">月份
+                        <select id="scheduleMonth" class="mt-1 w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm"></select>
+                    </label>
+                    <label class="text-sm font-medium">日期
+                        <select id="scheduleDay" class="mt-1 w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm"></select>
+                    </label>
+                </div>
+                <div class="mt-6 flex justify-end gap-2">
+                    <button id="cancelScheduleBtn" type="button" class="px-4 py-2 rounded-md border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-700 text-sm">取消</button>
+                    <button type="submit" class="px-4 py-2 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-sm">确定</button>
+                </div>
+            </form>
+        </dialog>
+        <main class="flex-grow container mx-auto p-4">
+             <div class="bg-white dark:bg-gray-800 rounded-lg shadow-md p-4 mb-4 flex flex-wrap items-center justify-between gap-4">
+                <div class="flex flex-wrap items-center gap-4">
+                    <div class="flex items-center">
+                        <div class="w-4 h-4 bg-blue-600 rounded-full mr-2"></div>
+                        <span>上班</span>
+                    </div>
+                    <div class="flex items-center">
+                        <div class="w-4 h-4 bg-yellow-500 rounded-full mr-2"></div>
+                        <span>休假</span>
+                    </div>
+                </div>
+                <div id="next-shift-info" class="text-sm w-full md:w-auto"></div>
+            </div>
+            <div id="calendar" class="grid grid-cols-1 gap-4 sm:gap-6 max-w-4xl mx-auto"></div>
+        </main>
+        <footer class="bg-white dark:bg-gray-800 shadow-md p-4 text-center text-sm text-gray-600 dark:text-gray-400">
+            <p>© 2026 倒班日历. All Rights Reserved.</p>
+        </footer>
+    </div>
+    <script>
+        function getLocalDateStr(date) {
+            const year = date.getFullYear();
+            const month = String(date.getMonth() + 1).padStart(2, '0');
+            const day = String(date.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
+        const scheduleStorageKey = 'shiftCalendarOverrides';
+        let scheduleOverrides = {};
+        try {
+            scheduleOverrides = JSON.parse(localStorage.getItem(scheduleStorageKey) || '{}');
+        } catch {
+            scheduleOverrides = {};
+        }
+
+        function calculateShiftStatus(date, group) {
+            const defaultStart = group === 'group1' ? new Date(2026, 10, 2) : new Date(2026, 9, 21);
+            const dateDay = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000;
+            const groupOverrides = Array.isArray(scheduleOverrides[group]) ? scheduleOverrides[group] : [];
+            const globalAnchor = groupOverrides
+                .filter(item => item.anchor === true)
+                .sort((a, b) => b.date.localeCompare(a.date))[0];
+            const applicableOverride = globalAnchor || groupOverrides
+                .filter(item => item.date <= getLocalDateStr(date))
+                .sort((a, b) => b.date.localeCompare(a.date))[0];
+            const workStart = applicableOverride
+                ? new Date(`${applicableOverride.date}T00:00:00`)
+                : defaultStart;
+            const startDay = Date.UTC(workStart.getFullYear(), workStart.getMonth(), workStart.getDate()) / 86400000;
+            const cycleDay = ((dateDay - startDay) % 24 + 24) % 24;
+            return { type: cycleDay < 15 ? 'working' : 'resting' };
+        }
+
+        const lunarInfo = [0x04bd8,0x04ae0,0x0a570,0x054d5,0x0d260,0x0d950,0x16554,0x056a0,0x09ad0,0x055d2,
+             0x04ae0,0x0a5b6,0x0a4d0,0x0d250,0x1d255,0x0b540,0x0d6a0,0x0ada2,0x095b0,0x14977,
+             0x04970,0x0a4b0,0x0b4b5,0x06a50,0x06d40,0x1ab54,0x02b60,0x09570,0x052f2,0x04970,
+             0x06566,0x0d4a0,0x0ea50,0x16a95,0x05ad0,0x02b60,0x186e3,0x092e0,0x1c8d7,0x0c950,
+             0x0d4a0,0x1d8a6,0x0b550,0x056a0,0x1a5b4,0x025d0,0x092d0,0x0d2b2,0x0a950,0x0b557,
+             0x06ca0,0x0b550,0x15355,0x04da0,0x0a5b0,0x14573,0x052b0,0x0a9a8,0x0e950,0x06aa0,
+             0x0aea6,0x0ab50,0x04b60,0x0aae4,0x0a570,0x05260,0x0f263,0x0d950,0x05b57,0x056a0,
+             0x096d0,0x04dd5,0x04ad0,0x0a4d0,0x0d4d4,0x0d250,0x0d558,0x0b540,0x0b6a0,0x195a6,
+             0x095b0,0x049b0,0x0a974,0x0a4b0,0x0b27a,0x06a50,0x06d40,0x0af46,0x0ab60,0x09570,
+             0x04af5,0x04970,0x064b0,0x074a3,0x0ea50,0x06b58,0x05ac0,0x0ab60,0x096d5,0x092e0,
+             0x0c960,0x0d954,0x0d4a0,0x0da50,0x07552,0x056a0,0x0abb7,0x025d0,0x092d0,0x0cab5,
+             0x0a950,0x0b4a0,0x0baa4,0x0ad50,0x055d9,0x04ba0,0x0a5b0,0x15176,0x052b0,0x0a930,
+             0x07954,0x06aa0,0x0ad50,0x05b52,0x04b60,0x0a6e6,0x0a4e0,0x0d260,0x0ea65,0x0d530,
+             0x05aa0,0x076a3,0x096d0,0x04afb,0x04ad0,0x0a4d0,0x1d0b6,0x0d250,0x0d520,0x0dd45,
+             0x0b5a0,0x056d0,0x055b2,0x049b0,0x0a577,0x0a4b0,0x0aa50,0x1b255,0x06d20,0x0ada0,
+             0x14b63,0x09370,0x049f8,0x04970,0x064b0,0x168a6,0x0ea50,0x06aa0,0x1a6c4,0x0aae0,
+             0x092e0,0x0d2e3,0x0c960,0x0d557,0x0d4a0,0x0da50,0x05d55,0x056a0,0x0a6d0,0x055d4,
+             0x052d0,0x0a9b8,0x0a950,0x0b4a0,0x0b6a6,0x0ad50,0x055a0,0x0aba4,0x0a5b0,0x052b0,
+             0x0b273,0x06930,0x07337,0x06aa0,0x0ad50,0x14b55,0x04b60,0x0a570,0x054e4,0x0d160,
+             0x0e968,0x0d520,0x0daa0,0x16aa6,0x056d0,0x04ae0,0x0a9d4,0x0a2d0,0x0d150,0x0f252,
+             0x0d520];
+        const lunarMonthNames = ['正月', '二月', '三月', '四月', '五月', '六月', '七月', '八月', '九月', '十月', '冬月', '腊月'];
+        const lunarDayLabels = ['初一', '初二', '初三', '初四', '初五', '初六', '初七', '初八', '初九', '初十', '十一', '十二', '十三', '十四', '十五', '十六', '十七', '十八', '十九', '二十', '廿一', '廿二', '廿三', '廿四', '廿五', '廿六', '廿七', '廿八', '廿九', '三十'];
+        const solarTermNames = ['小寒', '大寒', '立春', '雨水', '惊蛰', '春分', '清明', '谷雨', '立夏', '小满', '芒种', '夏至', '小暑', '大暑', '立秋', '处暑', '白露', '秋分', '寒露', '霜降', '立冬', '小雪', '大雪', '冬至'];
+        const solarTermOffsets = [0, 21208, 42467, 63836, 85337, 107014, 128867, 150921, 173149, 195551, 218072, 240693, 263343, 285989, 308563, 331033, 353350, 375494, 397447, 419210, 440795, 462224, 483532, 504758];
+        const solarTermCache = new Map();
+
+        function leapMonth(year) {
+            return lunarInfo[year - 1900] & 0xf;
+        }
+
+        function leapDays(year) {
+            return leapMonth(year) ? ((lunarInfo[year - 1900] & 0x10000) ? 30 : 29) : 0;
+        }
+
+        function lunarYearDays(year) {
+            let sum = 348;
+            for (let bit = 0x8000; bit > 0x8; bit >>= 1) {
+                if (lunarInfo[year - 1900] & bit) sum++;
+            }
+            return sum + leapDays(year);
+        }
+
+        function lunarMonthDays(year, month) {
+            return (lunarInfo[year - 1900] & (0x10000 >> month)) ? 30 : 29;
+        }
+
+        function solarToLunar(date) {
+            let offset = (Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) - Date.UTC(1900, 0, 31)) / 86400000;
+            let temp = 0;
+            let year;
+            let month;
+            let day;
+            let isLeap = false;
+            let index;
+
+            for (index = 1900; index < 2101 && offset > 0; index++) {
+                temp = lunarYearDays(index);
+                offset -= temp;
+            }
+            if (offset < 0) {
+                offset += temp;
+                index--;
+            }
+            year = index;
+            const leap = leapMonth(year);
+
+            for (index = 1; index < 13 && offset > 0; index++) {
+                if (leap > 0 && index === leap + 1 && !isLeap) {
+                    index--;
+                    isLeap = true;
+                    temp = leapDays(year);
+                } else {
+                    temp = lunarMonthDays(year, index);
+                }
+                if (isLeap && index === leap + 1) isLeap = false;
+                offset -= temp;
+            }
+            if (offset === 0 && leap > 0 && index === leap + 1) {
+                if (isLeap) isLeap = false;
+                else {
+                    isLeap = true;
+                    index--;
+                }
+            }
+            if (offset < 0) {
+                offset += temp;
+                index--;
+            }
+            month = index;
+            day = offset + 1;
+            return { year, month, day, isLeap };
+        }
+
+        function getLunarDateInfo(date) {
+            const lunarDate = solarToLunar(date);
+            const month = `${lunarDate.isLeap ? '闰' : ''}${lunarMonthNames[lunarDate.month - 1] || ''}`;
+            const dayLabel = lunarDayLabels[lunarDate.day - 1] || String(lunarDate.day);
+            const nextDate = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1);
+            const nextLunarDate = solarToLunar(nextDate);
+            const festivals = [];
+
+            if (nextLunarDate.month === 1 && nextLunarDate.day === 1 && !nextLunarDate.isLeap) festivals.push('除夕');
+            if (lunarDate.month === 1 && lunarDate.day === 1 && !lunarDate.isLeap) festivals.push('春节');
+            if (lunarDate.month === 1 && lunarDate.day === 15 && !lunarDate.isLeap) festivals.push('元宵节');
+            if (lunarDate.month === 5 && lunarDate.day === 5 && !lunarDate.isLeap) festivals.push('端午节');
+            if (lunarDate.month === 8 && lunarDate.day === 15 && !lunarDate.isLeap) festivals.push('中秋节');
+            if (date.getMonth() === 4 && date.getDate() === 1) festivals.push('劳动节');
+            if (date.getMonth() === 9 && date.getDate() === 1) festivals.push('国庆节');
+
+            if (!solarTermCache.has(date.getFullYear())) {
+                const yearBase = Date.UTC(1900, 0, 6, 2, 5) + 31556925974.7 * (date.getFullYear() - 1900);
+                const termDates = new Map();
+                solarTermOffsets.forEach((offset, index) => {
+                    const termDate = new Date(yearBase + offset * 60000);
+                    const key = `${termDate.getUTCFullYear()}-${String(termDate.getUTCMonth() + 1).padStart(2, '0')}-${String(termDate.getUTCDate()).padStart(2, '0')}`;
+                    termDates.set(key, solarTermNames[index]);
+                });
+                solarTermCache.set(date.getFullYear(), termDates);
+            }
+
+            const solarTerm = solarTermCache.get(date.getFullYear()).get(getLocalDateStr(date));
+            if (solarTerm) festivals.push(solarTerm);
+
+            return { month, dayLabel, displayLabel: festivals.join('/') || dayLabel };
+        }
+
+        function initYearSelector() {
+            const currentYear = new Date().getFullYear();
+            const yearSelector = document.getElementById('yearSelector');
+            const monthSelector = document.getElementById('monthSelector');
+
+            for (let year = 2026; year <= 2066; year++) {
+                const option = document.createElement('option');
+                option.value = year;
+                option.textContent = year;
+                yearSelector.appendChild(option);
+            }
+
+            for (let month = 1; month <= 12; month++) {
+                const option = document.createElement('option');
+                option.value = month - 1;
+                option.textContent = `${month}月`;
+                monthSelector.appendChild(option);
+            }
+
+            const initialYear = Math.min(Math.max(currentYear, 2026), 2066);
+            yearSelector.value = initialYear;
+            monthSelector.value = currentYear === initialYear ? new Date().getMonth() : 0;
+            yearSelector.addEventListener('change', renderSelectedMonth);
+            monthSelector.addEventListener('change', renderSelectedMonth);
+        }
+
+        let currentGroup = 'group1';
+        const calendarEl = document.getElementById('calendar');
+        const group1Btn = document.getElementById('group1Btn');
+        const group2Btn = document.getElementById('group2Btn');
+        const nextShiftInfoEl = document.getElementById('next-shift-info');
+        const scheduleDialog = document.getElementById('scheduleDialog');
+        const scheduleGroup = document.getElementById('scheduleGroup');
+        const scheduleYear = document.getElementById('scheduleYear');
+        const scheduleMonth = document.getElementById('scheduleMonth');
+        const scheduleDay = document.getElementById('scheduleDay');
+
+        function renderSelectedMonth() {
+            renderCalendar(Number(yearSelector.value), Number(monthSelector.value), currentGroup);
+        }
+
+        const yearSelector = document.getElementById('yearSelector');
+        const monthSelector = document.getElementById('monthSelector');
+
+        function navigateMonth(offset) {
+            const nextDate = new Date(Number(yearSelector.value), Number(monthSelector.value) + offset, 1);
+            if (nextDate.getFullYear() < 2026 || nextDate.getFullYear() > 2066) return;
+            yearSelector.value = nextDate.getFullYear();
+            monthSelector.value = nextDate.getMonth();
+            renderSelectedMonth();
+        }
+
+        let touchStartX = 0;
+        let touchStartY = 0;
+        calendarEl.addEventListener('touchstart', event => {
+            const touch = event.changedTouches[0];
+            touchStartX = touch.clientX;
+            touchStartY = touch.clientY;
+        }, { passive: true });
+        calendarEl.addEventListener('touchend', event => {
+            const touch = event.changedTouches[0];
+            const deltaX = touch.clientX - touchStartX;
+            const deltaY = touch.clientY - touchStartY;
+            if (Math.abs(deltaX) >= 50 && Math.abs(deltaX) > Math.abs(deltaY) * 1.2) {
+                navigateMonth(deltaX < 0 ? 1 : -1);
+            }
+        }, { passive: true });
+
+        function renderCalendar(year, month, group) {
+            calendarEl.innerHTML = '';
+            const months = ['一月', '二月', '三月', '四月', '五月', '六月', '七月', '八月', '九月', '十月', '十一月', '十二月'];
+            const monthContainer = document.createElement('div');
+            monthContainer.className = 'bg-white dark:bg-gray-800 rounded-lg shadow-md overflow-hidden';
+            const monthHeader = document.createElement('div');
+            monthHeader.className = 'bg-gray-200 dark:bg-gray-700 p-4 text-center font-bold text-lg';
+            monthHeader.textContent = `${year}年 ${months[month]}`;
+            monthContainer.appendChild(monthHeader);
+
+            const daysGrid = document.createElement('div');
+            daysGrid.className = 'grid grid-cols-7 text-center';
+            ['日', '一', '二', '三', '四', '五', '六'].forEach(day => {
+                const dayHeader = document.createElement('div');
+                dayHeader.className = 'p-2 font-semibold text-sm text-gray-600 dark:text-gray-400';
+                dayHeader.textContent = day;
+                daysGrid.appendChild(dayHeader);
+            });
+
+            const firstDay = new Date(year, month, 1);
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+            for (let i = 0; i < firstDay.getDay(); i++) {
+                const emptyDay = document.createElement('div');
+                emptyDay.className = 'p-2';
+                daysGrid.appendChild(emptyDay);
+            }
+
+            for (let day = 1; day <= daysInMonth; day++) {
+                const date = new Date(year, month, day);
+                const dayCell = document.createElement('div');
+                dayCell.className = 'p-1 border border-gray-200 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-700';
+                dayCell.setAttribute('role', 'button');
+                dayCell.tabIndex = 0;
+                const dayNumber = document.createElement('div');
+                dayNumber.className = 'text-base font-semibold';
+                dayNumber.textContent = day;
+                dayCell.appendChild(dayNumber);
+
+                const lunarInfo = getLunarDateInfo(date);
+                const lunarLabel = document.createElement('div');
+                lunarLabel.className = 'text-[9px] leading-tight text-gray-500 dark:text-gray-400 whitespace-normal break-words';
+                lunarLabel.textContent = lunarInfo.displayLabel;
+                lunarLabel.title = '点击查看农历日期';
+                dayCell.appendChild(lunarLabel);
+                const toggleLunarDetails = () => {
+                    const expanded = lunarLabel.dataset.expanded !== 'true';
+                    lunarLabel.dataset.expanded = String(expanded);
+                    lunarLabel.textContent = expanded ? `农历${lunarInfo.month}${lunarInfo.dayLabel}` : lunarInfo.displayLabel;
+                    lunarLabel.title = expanded ? '点击收起农历日期' : '点击查看农历日期';
+                    dayCell.setAttribute('aria-label', expanded ? `农历${lunarInfo.month}${lunarInfo.dayLabel}` : `${day}日，${lunarInfo.displayLabel}`);
+                };
+                dayCell.addEventListener('click', toggleLunarDetails);
+                dayCell.addEventListener('keydown', event => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        toggleLunarDetails();
+                    }
+                });
+
+                const status = calculateShiftStatus(date, group);
+                const statusDiv = document.createElement('div');
+                statusDiv.className = `${status.type === 'working' ? 'text-blue-600' : 'text-yellow-500'} text-xs font-medium`;
+                statusDiv.textContent = status.type === 'working' ? '上班' : '休假';
+                dayCell.appendChild(statusDiv);
+
+                if (getLocalDateStr(date) === getLocalDateStr(new Date())) {
+                    dayCell.classList.add('ring-2', 'ring-offset-2', 'ring-blue-500');
+                }
+                daysGrid.appendChild(dayCell);
+            }
+
+            monthContainer.appendChild(daysGrid);
+            calendarEl.appendChild(monthContainer);
+            updateNextShiftInfo(group);
+        }
+        
+        function updateNextShiftInfo(group) {
+            const today = new Date();
+            const todayStatus = calculateShiftStatus(today, group);
+            let nextChange = null;
+            for (let i = 1; i <= 24; i++) {
+                const d = new Date(today);
+                d.setDate(d.getDate() + i);
+                if (calculateShiftStatus(d, group).type !== todayStatus.type) {
+                    nextChange = d;
+                    break;
+                }
+            }
+            const colorClass = todayStatus.type === 'working' ? 'text-blue-600' : 'text-yellow-500';
+            nextShiftInfoEl.innerHTML = `<p class="font-semibold">今天：<span class="${colorClass}">${todayStatus.type === 'working' ? '上班' : '休假'}</span></p>` +
+                (nextChange ? `<p class="font-semibold">下次状态变化：${nextChange.getMonth() + 1}月${nextChange.getDate()}日${todayStatus.type === 'working' ? '开始休假' : '开始上班'}</p>` : '');
+        }
+
+        // 事件监听
+        group1Btn.addEventListener('click', () => {
+            currentGroup = 'group1';
+            group1Btn.classList.add('bg-blue-600', 'text-white');
+            group2Btn.classList.remove('bg-blue-600', 'text-white');
+            renderSelectedMonth();
+        });
+
+        group2Btn.addEventListener('click', () => {
+            currentGroup = 'group2';
+            group2Btn.classList.add('bg-blue-600', 'text-white');
+            group1Btn.classList.remove('bg-blue-600', 'text-white');
+            renderSelectedMonth();
+        });
+
+        function populateScheduleDays() {
+            const year = Number(scheduleYear.value);
+            const month = Number(scheduleMonth.value);
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+            const previousDay = Number(scheduleDay.value) || 1;
+            scheduleDay.replaceChildren();
+            for (let day = 1; day <= daysInMonth; day++) {
+                const option = document.createElement('option');
+                option.value = day;
+                option.textContent = `${day}日`;
+                scheduleDay.appendChild(option);
+            }
+            scheduleDay.value = Math.min(previousDay, daysInMonth);
+        }
+
+        function openScheduleDialog() {
+            scheduleGroup.value = currentGroup;
+            scheduleYear.replaceChildren();
+            for (let year = 2026; year <= 2066; year++) {
+                const option = document.createElement('option');
+                option.value = year;
+                option.textContent = `${year}年`;
+                scheduleYear.appendChild(option);
+            }
+            scheduleYear.value = yearSelector.value;
+            scheduleMonth.replaceChildren();
+            for (let month = 0; month < 12; month++) {
+                const option = document.createElement('option');
+                option.value = month;
+                option.textContent = `${month + 1}月`;
+                scheduleMonth.appendChild(option);
+            }
+            scheduleMonth.value = monthSelector.value;
+            scheduleDay.replaceChildren();
+            const today = new Date();
+            const initialDay = today.getFullYear() === Number(scheduleYear.value) && today.getMonth() === Number(scheduleMonth.value)
+                ? today.getDate()
+                : 1;
+            populateScheduleDays();
+            scheduleDay.value = initialDay;
+            scheduleDialog.showModal();
+        }
+
+        document.getElementById('editScheduleBtn').addEventListener('click', openScheduleDialog);
+        document.getElementById('cancelScheduleBtn').addEventListener('click', () => scheduleDialog.close());
+        scheduleYear.addEventListener('change', populateScheduleDays);
+        scheduleMonth.addEventListener('change', populateScheduleDays);
+        document.getElementById('scheduleForm').addEventListener('submit', event => {
+            event.preventDefault();
+            const group = scheduleGroup.value;
+            const startDate = `${scheduleYear.value}-${String(Number(scheduleMonth.value) + 1).padStart(2, '0')}-${String(scheduleDay.value).padStart(2, '0')}`;
+            scheduleOverrides[group] = [{ date: startDate, anchor: true }];
+            localStorage.setItem(scheduleStorageKey, JSON.stringify(scheduleOverrides));
+            scheduleDialog.close();
+            if (group === currentGroup) renderSelectedMonth();
+        });
+
+        initYearSelector();
+        renderSelectedMonth();
+        lucide.createIcons();
+    </script>
+</body>
 </html>
